@@ -3,7 +3,7 @@ import App from './App';
 import ResourceDirectoryPage from './pages/ResourceDirectoryPage';
 import AdminPage from './pages/AdminPage';
 
-import { redirect, createBrowserRouter } from 'react-router';
+import { data, redirect, createBrowserRouter } from 'react-router';
 
 const API_BASE_URL = 'http://localhost:3000';
 
@@ -54,6 +54,25 @@ export async function adminAction({ request, params }) {
         virtual: formData.get('virtual') === 'on', // Ensuring a boolean true|false
         openNow: formData.get('openNow') === 'on',
     };
+
+    // #region Validation
+    const errors = {};
+
+    // Category needs to be one of the following: Academic, Wellness, Financial, Tech
+    const validCategories = ['Academic', 'Wellness', 'Financial', 'Tech'];
+    if (!validCategories.includes(payload.category)) {
+        errors.category = `Invalid category. Must be one of the following:  ${validCategories.join(', ')}`;
+    }
+    // ...other validation....
+
+    // Did we add any properties to errors?
+    if (Object.keys(errors).length > 0) {
+        return data(
+            { errors, values: payload },
+            { status: 400, statusText: 'bad request' }
+        );
+    }
+    // #endregion
 
     const isEditing = Boolean(params.resourceId); // do I have a dynamic route?
     const url = isEditing
