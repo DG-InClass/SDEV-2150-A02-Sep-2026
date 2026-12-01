@@ -1,7 +1,13 @@
 // src/components/Header.jsx
 import { NavLink } from 'react-router';
+import { useContext } from 'react'; // the React hook
+import { ThemeContext } from '../context/ThemeContext'; // defines the Provider
 
 export default function Header({ tagline }) {
+  // As long as our header component is inside the <ThemeProvider>
+  // somewhere, then we'll have access to these shared items.
+  const { theme, toggleTheme } = useContext(ThemeContext);
+
   return (
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div>
@@ -28,6 +34,11 @@ export default function Header({ tagline }) {
         >
           Admin
         </NavLink>
+
+        <button onClick={toggleTheme}
+          className="btn btn-sm cursor-pointer btn-ghost text-xs text-sky-700">
+          Current theme: {theme}
+        </button>
       </nav>
     </div>
   );
