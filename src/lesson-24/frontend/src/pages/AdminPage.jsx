@@ -1,14 +1,40 @@
-import { NavLink, useLoaderData, useNavigation } from 'react-router';
+// import { NavLink, useLoaderData, useNavigation } from 'react-router';
+import { NavLink, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createResource, fetchResourceById, fetchResources, updateResource } from '../api/resources';
 
 import Card from '../components/ui/Card';
 
 import ResourceForm from '../components/ResourceForm';
 
 export default function AdminPage() {
-  const { resources, resourceId, selectedResource } = useLoaderData();
-  const navigation = useNavigation();
+  // const { resources, resourceId, selectedResource } = useLoaderData();
+  // const navigation = useNavigation();
+  const { resourceId } = useParams(); // React Router
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const isSubmitting = navigation.state === 'submitting';
+  const { data: resources = [], isLoading: isLoadingResources, isError: isResourcesError, error: resourcesError } = useQuery({ queryKey: ['resources'], queryFn: fetchResources});
+
+  const { data: selectedResource, isLoading: isLoadingSelectedResource, isError: isSelectedResourceError, error: selectedResourceError } = useQuery({ queryKey: ['resource', resourceId], queryFn: () => fetchResourceById(resourceId), enabled: Boolean(resourceId)});
+
+  const saveResourceMutation = useMutation({
+    // the function to do the "mutation" (saving) of the data
+    mutationFn: ({ payload, resourceId: currentResourceId}) => {
+      return currentResourceId
+        ? updateResource(currentResourceId, payload)
+        : createResource(payload);
+    },
+    // When the saving completes and is successful, do this....
+    onSuccess: async (savedResource) => {
+      await queryClient.invalidateQueries({ queryKey: ['resources'] });
+      await queryClient.invalidateQueries({ queryKey: ['resource', savedResource.id]});
+      navigate(`/admin/${savedResource.id}`);
+    }
+  });
+
+  // const isSubmitting = navigation.state === 'submitting';
+  const isSubmitting = saveResourceMutation.isPending;
 
   const initialFormData = selectedResource
     ? {
@@ -32,6 +58,28 @@ export default function AdminPage() {
       openNow: false,
     };
 
+  function handleSubmitResource(formData) {
+    saveResourceMutation.mutate({
+      payload: formData,
+      resourceId,
+    });
+  }
+
+  if (isLoadingResources) {
+    return <p>Loading resources...</p>;
+  }
+
+  if (isResourcesError) {
+    return <p>Error loading resources: {resourcesError.message}</p>;
+  }
+
+  if (resourceId && isLoadingSelectedResource) {
+    return <p>Loading selected resource...</p>;
+  }
+
+  if (resourceId && isSelectedResourceError) {
+    return <p>Error loading seleted resource: {selectedResourceError.message}</p>;
+  }
 
   return (
     <>
@@ -45,11 +93,17 @@ export default function AdminPage() {
       <section className="md:col-span-3 lg:col-span-3">
         <Card title="Resource Form">
           <div className="card-body">
+            { saveResourceMutation.isError && (
+              <p className='text-sm text-red-600'>
+                Error saving resource: { saveResourceMutation.error.message }
+              </p>
+            )}
             <ResourceForm
               key={resourceId ?? 'new'}
               initialData={initialFormData}
               isEditing={Boolean(resourceId)}
               isSubmitting={isSubmitting}
+              onSubmit={handleSubmitResource}
             />
           </div>
         </Card>
